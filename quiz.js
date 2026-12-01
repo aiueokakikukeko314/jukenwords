@@ -43,7 +43,21 @@ function choiceQuestion(w, all, enToJa, rnd) {
 export const checkSpelling = (w, input) => input.trim().toLowerCase() === w.word.trim().toLowerCase();
 export const checkMeaning = (w, picked) => w.meanings.includes(picked);
 
-const normalize = (s) => s.replace(/[～~（）()「」、,・\s]/g, '');
+// 単語カード：「覚えた」で外れ、「まだ」は列の最後に回してもう一度出す（Android版 Cards.kt と同じ）
+export function makeDeck(words) {
+  const queue = words.slice();
+  return {
+    total: words.length,
+    stillIds: new Set(),
+    get current() { return queue[0] ?? null; },
+    get remaining() { return queue.length; },
+    get known() { return this.total - queue.length; },
+    know() { queue.shift(); },
+    later() { const w = queue.shift(); if (w) { this.stillIds.add(w.id); queue.push(w); } },
+  };
+}
+
+const normalize =(s) => s.replace(/[～~（）()「」、,・\s]/g, '');
 
 export function candidates(allMeanings, input, limit = 30) {
   const q = normalize(input);

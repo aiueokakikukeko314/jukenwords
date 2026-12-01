@@ -1,4 +1,4 @@
-import { MODES, makeQuestions, checkSpelling, checkMeaning, candidates, shortMeaning } from './quiz.js';
+import { MODES, makeQuestions, checkSpelling, checkMeaning, candidates, shortMeaning, makeDeck, shuffle } from './quiz.js';
 
 // ---- 保存（この端末のブラウザの中だけ） ----
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -67,7 +67,8 @@ function wordInfo(w) {
 function home() {
   app.innerHTML = `<header><h1>シス単クイズ</h1></header>
     <p class="sub">全${all.length}語 ／ 単語帳 ${book.size}語</p>
-    <a class="btn primary" href="#setup">学習を始める</a>
+    <a class="btn primary" href="#cardsetup">学習する（単語カード）</a>
+    <a class="btn primary" href="#setup">テストする</a>
     <a class="btn" href="#list">単語一覧</a>
     <a class="btn" href="#list/book">単語帳（★）</a>
     <a class="btn" href="#history">学習履歴</a>`;
@@ -76,11 +77,16 @@ function home() {
 let setupState = load('setup', { from: 1, to: 100, count: 20, source: 'range', mode: 'CHOICE_EN_JA' });
 let quiz = null;
 
-function setup() {
+function setup(cards = false) {
   const s = setupState;
   const maxNo = Math.max(...all.map((w) => w.id));
-  app.innerHTML = `${header('学習の設定')}
-    <h3>出題元</h3>
+  const testPart = `<h3>問題数</h3><input id="count" type="number" inputmode="numeric" value="${s.count}">
+    <h3>出題形式</h3>
+    ${Object.entries(MODES).map(([k, m]) => `<label class="radio"><input type="radio" name="mode" value="${k}" ${s.mode === k ? 'checked' : ''}>${m.label}</label>`).join('')}`;
+  const cardPart = `<h3>順番</h3>
+    ${[['', '番号順'], ['1', 'ランダム']].map(([v, l]) => `<label class="radio"><input type="radio" name="order" value="${v}" ${!!s.shuffle === !!v ? 'checked' : ''}>${l}</label>`).join('')}`;
+  app.innerHTML = `${header(cards ? '単語カードの設定' : 'テストの設定')}
+    <h3>${cards ? '覚える単語' : '出題元'}</h3>
     <div class="row">
       ${[['range', '範囲'], ['book', '単語帳'], ['weak', '苦手']].map(([v, l]) => `<label class="chip"><input type="radio" name="src" value="${v}" ${s.source === v ? 'checked' : ''}>${l}</label>`).join('')}
     </div>
@@ -89,17 +95,18 @@ function setup() {
       <div class="row"><input id="from" type="number" inputmode="numeric" value="${s.from}"> 〜 <input id="to" type="number" inputmode="numeric" value="${s.to}"></div>
       <div class="row">${[1, 501, 1001, 1501].map((n) => `<button class="link" data-r="${n}">${n}〜</button>`).join('')}</div>
     </div>
-    <h3>問題数</h3><input id="count" type="number" inputmode="numeric" value="${s.count}">
-    <h3>出題形式</h3>
-    ${Object.entries(MODES).map(([k, m]) => `<label class="radio"><input type="radio" name="mode" value="${k}" ${s.mode === k ? 'checked' : ''}>${m.label}</label>`).join('')}
+    ${cards ? cardPart : testPart}
     <p class="sub" id="poolSize"></p>
     <button class="btn primary" id="start">スタート</button>`;
   const read = () => {
     s.source = $('input[name=src]:checked').value;
-    s.mode = $('input[name=mode]:checked').value;
+    if (cards) s.shuffle = !!$('input[name=order]:checked').value;
+    else {
+      s.mode = $('input[name=mode]:checked').value;
+      s.count = Math.max(1, +$('#count').value || 20);
+    }
     s.from = +$('#from').value || 1;
     s.to = +$('#to').value || maxNo;
-    s.count = Math.max(1, +$('#count').value || 20);
     save('setup', s);
     $('#rangeBox').style.display = s.source === 'range' ? '' : 'none';
     const pool = s.source === 'book' ? all.filter((w) => book.has(w.id))
@@ -116,8 +123,39 @@ function setup() {
   $('#start').onclick = () => {
     const pool = read();
     if (!pool.length) { alert('出題できる単語がありません'); return; }
-    startQuiz(pool, s.mode, s.count);
+    if (cards) { deck = makeDeck(s.shuffle ? shuffle(pool) : pool); go('#cards'); } else startQuiz(pool, s.mode, s.count);
   };
+}
+
+let deck = null;
+function cardsScreen() {
+  if (!deck) return go('#home');
+  const w = deck.current;
+  const progress = `<p class="sub">覚えた ${deck.known} / ${deck.total}　残り ${deck.remaining}</p>`;
+  if (!w) {
+    app.innerHTML = `${header('単語カード')}${progress}<p class="big">全部覚えました！</p>
+      ${deck.stillIds.size ? `<button class="btn" id="addStill">「まだ」を押した${deck.stillIds.size}語を単語帳に入れる</button>` : ''}
+      <a class="btn" href="#home">ホームへ</a>`;
+    $('#addStill')?.addEventListener('click', (e) => { deck.stillIds.forEach((id) => book.add(id)); saveBook(); e.target.textContent = '単語帳に入れました'; e.target.disabled = true; });
+    return;
+  }
+  app.innerHTML = `${header('単語カード')}${progress}
+    <div class="card flash" id="card">
+      <p class="sub">No.${w.id}</p>
+      <div class="row"><span class="word big">${esc(w.word)}</span>${speakBtn(w.word)}${starBtn(w.id)}</div>
+      <p class="sub" id="pos">［${esc(w.pos)}］</p>
+      <div id="back"><p class="link">タップして意味を見る</p></div>
+    </div>
+    <div class="row pair"><button class="btn" id="later">まだ</button><button class="btn primary" id="know">覚えた</button></div>`;
+  $('#card').addEventListener('click', (e) => {
+    if (e.target.closest('button') || $('#card').classList.contains('open')) return;
+    $('#card').classList.add('open');
+    $('#pos').remove(); // 品詞は意味の行にも出るので重ねない
+    $('#back').innerHTML = wordInfo(w);
+  });
+  $('#later').onclick = () => { deck.later(); cardsScreen(); window.scrollTo(0, 0); };
+  $('#know').onclick = () => { deck.know(); cardsScreen(); window.scrollTo(0, 0); };
+  speak(w.word);
 }
 
 function startQuiz(pool, mode, count) {
@@ -287,6 +325,8 @@ function render() {
   const h = location.hash || '#home';
   window.scrollTo(0, 0);
   if (h === '#setup') setup();
+  else if (h === '#cardsetup') setup(true);
+  else if (h === '#cards') cardsScreen();
   else if (h === '#quiz') quizScreen();
   else if (h === '#result') result();
   else if (h === '#list') list(false);

@@ -67,5 +67,9 @@ input[type=radio] { width: 20px; height: 20px; accent-color: var(--accent); }
 .item { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 8px 0; color: var(--fg); text-decoration: none; }
 .item a, a.item { display: flex; gap: 16px; align-items: center; color: var(--fg); text-decoration: none; flex: 1; }
 .no { color: var(--sub); min-width: 5em; font-size: 15px; }
+.flash { min-height: 220px; cursor: pointer; }
+.flash.open { cursor: default; }
+.pair { flex-wrap: nowrap; position: sticky; bottom: 0; background: var(--bg); padding-bottom: env(safe-area-inset-bottom); }
+.pair .btn { flex: 1; margin: 6px 0; }
 .bars { display: flex; align-items: flex-end; gap: 4px; height: 120px; border-bottom: 1px solid var(--line); }
 .bar { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; }

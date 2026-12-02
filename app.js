@@ -55,6 +55,7 @@ function wordInfo(w) {
   const sec = (title, body) => (body ? `<h3>${title}</h3>${body}` : '');
   return `<div class="info">
     <p class="meaning">［${esc(w.pos)}］ ${esc(w.meanings.join('、'))}</p>
+    ${sec('覚え方', w.tip ? `<p>${esc(w.tip)}</p>` : '')}
     ${sec('派生語', (w.derivatives || []).map((d) => `<p>${esc(d.word)} <span class="pos">［${esc(d.pos)}］</span> ${esc(d.ja)} ${speakBtn(d.word)}</p>`).join(''))}
     ${sec('熟語・決まった言い方', (w.phrases || []).map((p) => `<p><b>${esc(p.en)}</b>　${esc(p.ja)}</p>`).join(''))}
     ${sec('例文', (w.examples || []).map((x) => `<div class="ex"><div><p>${esc(x.en)}</p><p class="sub">${esc(x.ja)}</p></div>${speakBtn(x.en)}</div>`).join(''))}
@@ -83,7 +84,9 @@ function setup(cards = false) {
   const testPart = `<h3>問題数</h3><input id="count" type="number" inputmode="numeric" value="${s.count}">
     <h3>出題形式</h3>
     ${Object.entries(MODES).map(([k, m]) => `<label class="radio"><input type="radio" name="mode" value="${k}" ${s.mode === k ? 'checked' : ''}>${m.label}</label>`).join('')}`;
-  const cardPart = `<h3>順番</h3>
+  const cardPart = `<h3>向き</h3>
+    ${[['', '英語 → 日本語'], ['1', '日本語 → 英語']].map(([v, l]) => `<label class="radio"><input type="radio" name="dir" value="${v}" ${!!s.jaFirst === !!v ? 'checked' : ''}>${l}</label>`).join('')}
+    <h3>順番</h3>
     ${[['', '番号順'], ['1', 'ランダム']].map(([v, l]) => `<label class="radio"><input type="radio" name="order" value="${v}" ${!!s.shuffle === !!v ? 'checked' : ''}>${l}</label>`).join('')}`;
   app.innerHTML = `${header(cards ? '単語カードの設定' : 'テストの設定')}
     <h3>${cards ? '覚える単語' : '出題元'}</h3>
@@ -100,7 +103,7 @@ function setup(cards = false) {
     <button class="btn primary" id="start">スタート</button>`;
   const read = () => {
     s.source = $('input[name=src]:checked').value;
-    if (cards) s.shuffle = !!$('input[name=order]:checked').value;
+    if (cards) { s.shuffle = !!$('input[name=order]:checked').value; s.jaFirst = !!$('input[name=dir]:checked').value; }
     else {
       s.mode = $('input[name=mode]:checked').value;
       s.count = Math.max(1, +$('#count').value || 20);
@@ -123,7 +126,7 @@ function setup(cards = false) {
   $('#start').onclick = () => {
     const pool = read();
     if (!pool.length) { alert('出題できる単語がありません'); return; }
-    if (cards) { deck = makeDeck(s.shuffle ? shuffle(pool) : pool); go('#cards'); } else startQuiz(pool, s.mode, s.count);
+    if (cards) { deck = makeDeck(s.shuffle ? shuffle(pool) : pool); deck.jaFirst = s.jaFirst; go('#cards'); } else startQuiz(pool, s.mode, s.count);
   };
 }
 
@@ -140,22 +143,29 @@ function cardsScreen() {
     return;
   }
   app.innerHTML = `${header('単語カード')}${progress}
-    <div class="card flash" id="card">
+    <div class="card flash" id="card">${deck.jaFirst ? `
+      <div class="row between"><span class="sub">No.${w.id}</span>${starBtn(w.id)}</div>
+      <div id="front"><p class="sub">［${esc(w.pos)}］</p><p class="big ja">${esc(w.meanings.join('、'))}</p></div>
+      <div id="back"><p class="link">タップして英語を見る</p></div>` : `
       <p class="sub">No.${w.id}</p>
       <div class="row"><span class="word big">${esc(w.word)}</span>${speakBtn(w.word)}${starBtn(w.id)}</div>
       <p class="sub" id="pos">［${esc(w.pos)}］</p>
-      <div id="back"><p class="link">タップして意味を見る</p></div>
+      <div id="back"><p class="link">タップして意味を見る</p></div>`}
     </div>
     <div class="row pair"><button class="btn" id="later">まだ</button><button class="btn primary" id="know">覚えた</button></div>`;
   $('#card').addEventListener('click', (e) => {
     if (e.target.closest('button') || $('#card').classList.contains('open')) return;
     $('#card').classList.add('open');
-    $('#pos').remove(); // 品詞は意味の行にも出るので重ねない
-    $('#back').innerHTML = wordInfo(w);
+    $('#pos')?.remove(); // 品詞は意味の行にも出るので重ねない
+    if (deck.jaFirst) {
+      $('#front').remove();
+      $('#back').innerHTML = `<div class="row"><span class="word big">${esc(w.word)}</span>${speakBtn(w.word)}</div>${wordInfo(w)}`;
+      speak(w.word);
+    } else $('#back').innerHTML = wordInfo(w);
   });
   $('#later').onclick = () => { deck.later(); cardsScreen(); window.scrollTo(0, 0); };
   $('#know').onclick = () => { deck.know(); cardsScreen(); window.scrollTo(0, 0); };
-  speak(w.word);
+  if (!deck.jaFirst) speak(w.word);
 }
 
 function startQuiz(pool, mode, count) {

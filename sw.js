@@ -1,5 +1,5 @@
 // 一度開いたら、ネットなしでも動くようにファイルを保存しておく
-const CACHE = 'jukenwords-c118b6852d66';
+const CACHE = 'jukenwords-3d75014dd455';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'quiz.js', 'words.json', 'manifest.webmanifest', 'icon.svg', 'icon-180.png'];
 
 self.addEventListener('install', (e) => {

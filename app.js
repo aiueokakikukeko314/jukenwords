@@ -1,4 +1,4 @@
-import { MODES, makeQuestions, checkSpelling, checkMeaning, candidates, shortMeaning, makeDeck, shuffle } from './quiz.js';
+import { MODES, makeQuestions, checkSpelling, checkMeaning, candidates, shortMeaning, jaOnlyMeaning, makeDeck, shuffle } from './quiz.js';
 
 // ---- 保存（この端末のブラウザの中だけ） ----
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -145,7 +145,7 @@ function cardsScreen() {
   app.innerHTML = `${header('単語カード')}${progress}
     <div class="card flash" id="card">${deck.jaFirst ? `
       <div class="row between"><span class="sub">No.${w.id}</span>${starBtn(w.id)}</div>
-      <div id="front"><p class="sub">［${esc(w.pos)}］</p><p class="big ja">${esc(w.meanings.join('、'))}</p></div>
+      <div id="front"><p class="sub">［${esc(w.pos)}］</p><p class="big ja">${esc(jaOnlyMeaning(w))}</p></div>
       <div id="back"><p class="link">タップして英語を見る</p></div>` : `
       <p class="sub">No.${w.id}</p>
       <div class="row"><span class="word big">${esc(w.word)}</span>${speakBtn(w.word)}${starBtn(w.id)}</div>
@@ -179,7 +179,7 @@ function quizScreen() {
   const w = q.word;
   const m = MODES[quiz.mode];
   const prompt = m.enToJa ? `<p class="big">${esc(w.word)} ${speakBtn(w.word)}</p><p class="sub">［${esc(w.pos)}］</p>`
-    : `<p class="big ja">${esc(w.meanings.join('、'))}</p><p class="sub">［${esc(w.pos)}］</p>`;
+    : `<p class="big ja">${esc(jaOnlyMeaning(w))}</p><p class="sub">［${esc(w.pos)}］</p>`;
   let body;
   if (!m.typed) {
     body = `<div id="choices">${q.choices.map((c, i) => `<button class="choice" data-i="${i}">${i + 1}. ${esc(c)}</button>`).join('')}</div>`;

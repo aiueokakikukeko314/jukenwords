@@ -8,6 +8,9 @@ export const MODES = {
 
 export const shortMeaning = (w) => w.meanings.slice(0, 2).join('、');
 
+// 日本語から英語を当てる問題用：（allow A to do）のような英語入りのかっこを消す
+export const jaOnlyMeaning = (w) => w.meanings.map((m) => m.replace(/（[^（）]*[A-Za-z][^（）]*）/g, '').trim()).filter(Boolean).join('、');
+
 export function shuffle(a, rnd = Math.random) {
   a = a.slice();
   for (let i = a.length - 1; i > 0; i--) {
